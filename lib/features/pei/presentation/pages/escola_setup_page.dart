@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/theme_controller.dart';
 import '../controllers/auth_controller.dart';
 import '../controllers/escola_controller.dart';
 
@@ -8,10 +9,12 @@ class EscolaSetupPage extends StatefulWidget {
     super.key,
     required this.escolaController,
     required this.authController,
+    this.themeController,
   });
 
   final EscolaController escolaController;
   final AuthController authController;
+  final ThemeController? themeController;
 
   @override
   State<EscolaSetupPage> createState() => _EscolaSetupPageState();
@@ -63,6 +66,8 @@ class _EscolaSetupPageState extends State<EscolaSetupPage> {
                 ),
               ),
             ),
+          if (widget.themeController != null)
+            ThemeToggleButton(themeController: widget.themeController!),
           IconButton(
             tooltip: 'Sair',
             onPressed: widget.authController.signOut,

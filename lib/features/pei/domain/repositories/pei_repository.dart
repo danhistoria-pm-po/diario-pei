@@ -27,6 +27,14 @@ abstract class PeiRepository {
     String? observacoes,
   });
 
+  Future<Aluno> atualizarAluno({
+    required String alunoId,
+    required String nome,
+    required String turma,
+    String? diagnostico,
+    String? observacoes,
+  });
+
   Future<void> excluirAluno(String alunoId);
 
   Future<List<MetaPei>> listarMetas(String alunoId);
@@ -51,6 +59,14 @@ abstract class PeiRepository {
 
   Future<RegistroDiario> criarRegistro({
     required String alunoId,
+    required DateTime dataRegistro,
+    required String categoria,
+    required String descricao,
+    String? disciplina,
+  });
+
+  Future<RegistroDiario> atualizarRegistro({
+    required String registroId,
     required DateTime dataRegistro,
     required String categoria,
     required String descricao,

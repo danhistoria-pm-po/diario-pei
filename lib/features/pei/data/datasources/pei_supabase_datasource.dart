@@ -197,6 +197,31 @@ class PeiSupabaseDatasource {
     return AlunoModel.fromMap(Map<String, dynamic>.from(row));
   }
 
+  Future<AlunoModel> atualizarAluno({
+    required String alunoId,
+    required String nome,
+    required String turma,
+    String? diagnostico,
+    String? observacoes,
+  }) async {
+    _requireUserId();
+    final payload = <String, dynamic>{
+      'nome': nome.trim(),
+      'turma': turma.trim(),
+      'diagnostico': _nullIfBlank(diagnostico),
+      'observacoes': _nullIfBlank(observacoes),
+    };
+
+    final row = await _client
+        .from(_alunosTable)
+        .update(payload)
+        .eq('id', alunoId)
+        .select()
+        .single();
+
+    return AlunoModel.fromMap(Map<String, dynamic>.from(row));
+  }
+
   Future<void> excluirAluno(String alunoId) async {
     await _client.from(_alunosTable).delete().eq('id', alunoId);
   }
@@ -300,6 +325,31 @@ class PeiSupabaseDatasource {
     final row = await _client
         .from(_registrosTable)
         .insert(payload)
+        .select()
+        .single();
+
+    return RegistroDiarioModel.fromMap(Map<String, dynamic>.from(row));
+  }
+
+  Future<RegistroDiarioModel> atualizarRegistro({
+    required String registroId,
+    required DateTime dataRegistro,
+    required String categoria,
+    required String descricao,
+    String? disciplina,
+  }) async {
+    _requireUserId();
+    final payload = <String, dynamic>{
+      'data_registro': MetaPeiModel.formatDateOnly(dataRegistro),
+      'categoria': categoria.trim(),
+      'descricao': descricao.trim(),
+      'disciplina': _nullIfBlank(disciplina),
+    };
+
+    final row = await _client
+        .from(_registrosTable)
+        .update(payload)
+        .eq('id', registroId)
         .select()
         .single();
 

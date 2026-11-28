@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/theme_controller.dart';
 import '../controllers/auth_controller.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({
     super.key,
     required this.authController,
+    this.themeController,
   });
 
   final AuthController authController;
+  final ThemeController? themeController;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -128,55 +132,119 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final footerColor = isDark ? Colors.white54 : Colors.black45;
 
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-            child: ListenableBuilder(
-              listenable: widget.authController,
-              builder: (context, _) {
-                final isLoading = widget.authController.isLoading;
-                final error = widget.authController.errorMessage;
-                final info = widget.authController.infoMessage;
-                final canSubmit = !isLoading && (!_isSignUpMode || _lgpdAceito);
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: isDark
+                ? const <Color>[
+                    AppTheme.emeraldDarkSurface,
+                    AppTheme.slate900,
+                  ]
+                : const <Color>[
+                    AppTheme.emeraldTintLight,
+                    AppTheme.slate50,
+                  ],
+          ),
+        ),
+        child: SafeArea(
+          child: Stack(
+            children: <Widget>[
+              if (widget.themeController != null)
+                Positioned(
+                  top: 8,
+                  right: 12,
+                  child: ThemeToggleButton(
+                    themeController: widget.themeController!,
+                  ),
+                ),
+              Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 32,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 440),
+                    child: ListenableBuilder(
+                      listenable: widget.authController,
+                      builder: (context, _) {
+                        final isLoading = widget.authController.isLoading;
+                        final error = widget.authController.errorMessage;
+                        final info = widget.authController.infoMessage;
+                        final canSubmit =
+                            !isLoading && (!_isSignUpMode || _lgpdAceito);
 
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(28),
-                        child: Form(
-                          key: _formKey,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: <Widget>[
-                              Icon(
-                                Icons.menu_book_rounded,
-                                size: 48,
-                                color: theme.colorScheme.primary,
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                'Diário PEI',
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.headlineSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Plano Educacional Individualizado e Diário de Bordo',
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(28),
+                                child: Form(
+                                  key: _formKey,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: <Widget>[
+                                      Center(
+                                        child: Container(
+                                          width: 64,
+                                          height: 64,
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(
+                                              16,
+                                            ),
+                                            gradient: const LinearGradient(
+                                              begin: Alignment.topLeft,
+                                              end: Alignment.bottomRight,
+                                              colors: <Color>[
+                                                AppTheme.emeraldDeep,
+                                                AppTheme.emeraldBright,
+                                              ],
+                                            ),
+                                            boxShadow: <BoxShadow>[
+                                              BoxShadow(
+                                                color: AppTheme.emeraldPrimary
+                                                    .withValues(alpha: 0.28),
+                                                blurRadius: 16,
+                                                offset: const Offset(0, 6),
+                                              ),
+                                            ],
+                                          ),
+                                          child: const Icon(
+                                            Icons.menu_book_rounded,
+                                            size: 34,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 16),
+                                      Text(
+                                        'Diário PEI',
+                                        textAlign: TextAlign.center,
+                                        style: theme.textTheme.headlineSmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Plano Educacional Individualizado e Diário de Bordo',
+                                        textAlign: TextAlign.center,
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(
+                                              color: theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                            ),
+                                      ),
                               const SizedBox(height: 24),
                               if (error != null) ...[
                                 Container(
@@ -358,18 +426,18 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    const Column(
+                    Column(
                       children: <Widget>[
                         Text(
                           'Desenvolvido por Danny Bustamante',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 11, color: Colors.black45),
+                          style: TextStyle(fontSize: 11, color: footerColor),
                         ),
-                        SizedBox(height: 2),
+                        const SizedBox(height: 2),
                         Text(
                           'CNPJ: 68.929.253/0001-88',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 11, color: Colors.black45),
+                          style: TextStyle(fontSize: 11, color: footerColor),
                         ),
                       ],
                     ),
@@ -381,6 +449,9 @@ class _LoginPageState extends State<LoginPage> {
           ),
         ),
       ),
+            ],
+          ),
+        ),
       ),
     );
   }

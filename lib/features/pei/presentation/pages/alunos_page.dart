@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/theme_controller.dart';
 import '../../domain/entities/aluno.dart';
 import '../../domain/entities/escola.dart';
 import '../../domain/entities/membro_escola.dart';
@@ -18,12 +20,14 @@ class AlunosPage extends StatefulWidget {
     required this.escolaController,
     required this.repository,
     required this.authController,
+    this.themeController,
   });
 
   final Escola escola;
   final EscolaController escolaController;
   final PeiRepository repository;
   final AuthController authController;
+  final ThemeController? themeController;
 
   @override
   State<AlunosPage> createState() => _AlunosPageState();
@@ -106,6 +110,31 @@ class _AlunosPageState extends State<AlunosPage> {
     }
   }
 
+  Future<void> _editarAluno(Aluno aluno) async {
+    final result = await showDialog<AlunoFormResult>(
+      context: context,
+      builder: (_) => AlunoFormDialog(alunoInicial: aluno),
+    );
+    if (result == null) return;
+
+    final atualizado = await _controller.atualizarAluno(
+      alunoId: aluno.id,
+      nome: result.nome,
+      turma: result.turma,
+      diagnostico: result.diagnostico,
+      observacoes: result.observacoes,
+    );
+
+    if (!mounted) return;
+    if (atualizado != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Dados de "${atualizado.nome}" atualizados.'),
+        ),
+      );
+    }
+  }
+
   Future<void> _confirmarExclusao(Aluno aluno) async {
     final confirmado = await showDialog<bool>(
       context: context,
@@ -154,6 +183,11 @@ class _AlunosPageState extends State<AlunosPage> {
           aluno: aluno,
           repository: widget.repository,
           nomeEscola: widget.escola.nome,
+          isCoordenador: widget.escola.papelUsuario == 'coordenador',
+          currentUserId: widget.authController.currentUser?.id,
+          currentUserEmail: widget.authController.currentUser?.email,
+          onAlunoAtualizado: _controller.substituirAlunoLocal,
+          themeController: widget.themeController,
         ),
       ),
     );
@@ -181,6 +215,8 @@ class _AlunosPageState extends State<AlunosPage> {
                 ),
               ),
             ),
+          if (widget.themeController != null)
+            ThemeToggleButton(themeController: widget.themeController!),
           IconButton(
             tooltip: 'Atualizar lista',
             onPressed: _controller.carregarAlunos,
@@ -226,42 +262,69 @@ class _AlunosPageState extends State<AlunosPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                Card(
-                  color: theme.colorScheme.primaryContainer.withValues(
-                    alpha: 0.35,
+                Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: <Color>[
+                        AppTheme.emeraldDeep,
+                        AppTheme.emeraldPrimary,
+                      ],
+                    ),
+                    boxShadow: <BoxShadow>[
+                      BoxShadow(
+                        color: AppTheme.emeraldDeep.withValues(alpha: 0.22),
+                        blurRadius: 14,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
                   ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
+                      horizontal: 18,
+                      vertical: 14,
                     ),
                     child: Wrap(
                       spacing: 12,
-                      runSpacing: 8,
+                      runSpacing: 10,
                       alignment: WrapAlignment.spaceBetween,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: <Widget>[
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: <Widget>[
-                            Icon(
-                              Icons.school_outlined,
-                              size: 20,
-                              color: theme.colorScheme.primary,
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Icon(
+                                Icons.school_outlined,
+                                size: 20,
+                                color: Colors.white,
+                              ),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 10),
                             Flexible(
                               child: Text(
                                 widget.escola.nome,
-                                style: theme.textTheme.titleSmall?.copyWith(
+                                style: theme.textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.w700,
+                                  color: Colors.white,
                                 ),
                               ),
                             ),
                             if (widget.escola.papelUsuario == 'coordenador')
                               IconButton(
                                 tooltip: 'Editar nome da escola',
-                                icon: const Icon(Icons.edit_outlined, size: 18),
+                                icon: const Icon(
+                                  Icons.edit_outlined,
+                                  size: 18,
+                                  color: Colors.white,
+                                ),
                                 visualDensity: VisualDensity.compact,
                                 onPressed: _editarNomeEscola,
                               ),
@@ -272,25 +335,48 @@ class _AlunosPageState extends State<AlunosPage> {
                           runSpacing: 6,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: <Widget>[
-                            Chip(
-                              label: Text(
-                                'Código: ${widget.escola.codigoConvite}',
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
                               ),
-                              visualDensity: VisualDensity.compact,
-                              side: BorderSide.none,
-                              backgroundColor: theme.colorScheme.surface,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                'Código: ${widget.escola.codigoConvite}',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ),
                             OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.white,
+                                side: BorderSide(
+                                  color: Colors.white.withValues(alpha: 0.45),
+                                ),
+                                visualDensity: VisualDensity.compact,
+                              ),
                               onPressed: _copiarCodigoConvite,
-                              icon: const Icon(Icons.copy, size: 16),
+                              icon: const Icon(Icons.copy, size: 15),
                               label: const Text('Copiar código'),
                             ),
                             if (widget.escola.papelUsuario == 'coordenador')
                               OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: Colors.white,
+                                  side: BorderSide(
+                                    color: Colors.white.withValues(alpha: 0.45),
+                                  ),
+                                  visualDensity: VisualDensity.compact,
+                                ),
                                 onPressed: _abrirEquipeEscola,
                                 icon: const Icon(
                                   Icons.group_outlined,
-                                  size: 16,
+                                  size: 15,
                                 ),
                                 label: const Text('Equipe'),
                               ),
@@ -437,6 +523,16 @@ class _AlunosPageState extends State<AlunosPage> {
                                           trailing: Row(
                                             mainAxisSize: MainAxisSize.min,
                                             children: <Widget>[
+                                              if (widget.escola.papelUsuario ==
+                                                  'coordenador')
+                                                IconButton(
+                                                  tooltip: 'Editar aluno',
+                                                  icon: const Icon(
+                                                    Icons.edit_outlined,
+                                                  ),
+                                                  onPressed: () =>
+                                                      _editarAluno(aluno),
+                                                ),
                                               IconButton(
                                                 tooltip: 'Excluir aluno',
                                                 icon: const Icon(

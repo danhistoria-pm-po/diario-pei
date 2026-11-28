@@ -7,11 +7,13 @@ class RegistroDiarioTile extends StatelessWidget {
   const RegistroDiarioTile({
     super.key,
     required this.registro,
-    required this.onDelete,
+    this.onEdit,
+    this.onDelete,
   });
 
   final RegistroDiario registro;
-  final VoidCallback onDelete;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -79,11 +81,26 @@ class RegistroDiarioTile extends StatelessWidget {
                     ],
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Excluir registro',
-                  icon: const Icon(Icons.delete_outline, size: 20),
-                  onPressed: onDelete,
-                ),
+                if (onEdit != null || onDelete != null)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      if (onEdit != null)
+                        IconButton(
+                          tooltip: 'Editar registro',
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(Icons.edit_outlined, size: 20),
+                          onPressed: onEdit,
+                        ),
+                      if (onDelete != null)
+                        IconButton(
+                          tooltip: 'Excluir registro',
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(Icons.delete_outline, size: 20),
+                          onPressed: onDelete,
+                        ),
+                    ],
+                  ),
               ],
             ),
             const SizedBox(height: 8),

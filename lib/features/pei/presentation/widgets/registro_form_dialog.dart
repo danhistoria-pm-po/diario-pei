@@ -18,7 +18,12 @@ class RegistroFormResult {
 }
 
 class RegistroFormDialog extends StatefulWidget {
-  const RegistroFormDialog({super.key});
+  const RegistroFormDialog({
+    super.key,
+    this.registroInicial,
+  });
+
+  final RegistroDiario? registroInicial;
 
   @override
   State<RegistroFormDialog> createState() => _RegistroFormDialogState();
@@ -35,11 +40,51 @@ class _RegistroFormDialogState extends State<RegistroFormDialog> {
   ];
 
   final _formKey = GlobalKey<FormState>();
-  final _descricaoController = TextEditingController();
+  late final TextEditingController _descricaoController;
 
-  DateTime _dataRegistro = DateTime.now();
-  String _categoria = _categorias.first;
-  String _disciplina = kDisciplinasEscolares.first;
+  late DateTime _dataRegistro;
+  late String _categoria;
+  late String _disciplina;
+  late List<String> _disciplinasDisponiveis;
+  late List<String> _categoriasDisponiveis;
+
+  bool get _isEditing => widget.registroInicial != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final inicial = widget.registroInicial;
+    _descricaoController = TextEditingController(
+      text: inicial?.descricao ?? '',
+    );
+    _dataRegistro = inicial?.dataRegistro ?? DateTime.now();
+
+    final categoriaInicial = inicial?.categoria.trim();
+    _categoriasDisponiveis = <String>[
+      ..._categorias,
+      if (categoriaInicial != null &&
+          categoriaInicial.isNotEmpty &&
+          !_categorias.contains(categoriaInicial))
+        categoriaInicial,
+    ];
+    _categoria =
+        categoriaInicial != null && categoriaInicial.isNotEmpty
+            ? categoriaInicial
+            : _categorias.first;
+
+    final disciplinaInicial = inicial?.disciplina?.trim();
+    _disciplinasDisponiveis = <String>[
+      ...kDisciplinasEscolares,
+      if (disciplinaInicial != null &&
+          disciplinaInicial.isNotEmpty &&
+          !kDisciplinasEscolares.contains(disciplinaInicial))
+        disciplinaInicial,
+    ];
+    _disciplina =
+        disciplinaInicial != null && disciplinaInicial.isNotEmpty
+            ? disciplinaInicial
+            : kDisciplinasEscolares.first;
+  }
 
   @override
   void dispose() {
@@ -75,7 +120,7 @@ class _RegistroFormDialogState extends State<RegistroFormDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Novo Registro no Diário'),
+      title: Text(_isEditing ? 'Editar Registro' : 'Novo Registro no Diário'),
       content: SizedBox(
         width: 460,
         child: Form(
@@ -99,7 +144,7 @@ class _RegistroFormDialogState extends State<RegistroFormDialog> {
                     labelText: 'Disciplina',
                     prefixIcon: Icon(Icons.menu_book_outlined),
                   ),
-                  items: kDisciplinasEscolares
+                  items: _disciplinasDisponiveis
                       .map(
                         (disciplina) => DropdownMenuItem<String>(
                           value: disciplina,
@@ -119,7 +164,7 @@ class _RegistroFormDialogState extends State<RegistroFormDialog> {
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
-                  children: _categorias
+                  children: _categoriasDisponiveis
                       .map(
                         (cat) => ChoiceChip(
                           label: Text(cat),
@@ -157,7 +202,7 @@ class _RegistroFormDialogState extends State<RegistroFormDialog> {
         ),
         FilledButton(
           onPressed: _submit,
-          child: const Text('Registrar'),
+          child: Text(_isEditing ? 'Salvar alterações' : 'Registrar'),
         ),
       ],
     );

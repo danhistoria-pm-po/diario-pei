@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/theme/theme_controller.dart';
 import '../../../../core/utils/export_helper.dart';
 import '../../../../core/utils/pei_summary_formatter.dart';
 import '../../domain/entities/aluno.dart';
@@ -8,6 +9,7 @@ import '../../domain/entities/meta_pei.dart';
 import '../../domain/entities/registro_diario.dart';
 import '../../domain/repositories/pei_repository.dart';
 import '../controllers/prontuario_controller.dart';
+import '../widgets/aluno_form_dialog.dart';
 import '../widgets/meta_form_dialog.dart';
 import '../widgets/meta_pei_card.dart';
 import '../widgets/registro_diario_tile.dart';
@@ -19,11 +21,21 @@ class ProntuarioPage extends StatefulWidget {
     required this.aluno,
     required this.repository,
     this.nomeEscola,
+    this.isCoordenador = false,
+    this.currentUserId,
+    this.currentUserEmail,
+    this.onAlunoAtualizado,
+    this.themeController,
   });
 
   final Aluno aluno;
   final PeiRepository repository;
   final String? nomeEscola;
+  final bool isCoordenador;
+  final String? currentUserId;
+  final String? currentUserEmail;
+  final ValueChanged<Aluno>? onAlunoAtualizado;
+  final ThemeController? themeController;
 
   @override
   State<ProntuarioPage> createState() => _ProntuarioPageState();
@@ -41,6 +53,9 @@ class _ProntuarioPageState extends State<ProntuarioPage>
     _controller = ProntuarioController(
       repository: widget.repository,
       aluno: widget.aluno,
+      isCoordenador: widget.isCoordenador,
+      currentUserId: widget.currentUserId,
+      currentUserEmail: widget.currentUserEmail,
     )..carregarProntuario();
     _tabController = TabController(length: 3, vsync: this)
       ..addListener(_onTabChanged);
@@ -62,6 +77,30 @@ class _ProntuarioPageState extends State<ProntuarioPage>
     super.dispose();
   }
 
+  Future<void> _editarAluno() async {
+    final result = await showDialog<AlunoFormResult>(
+      context: context,
+      builder: (_) => AlunoFormDialog(alunoInicial: _controller.aluno),
+    );
+    if (result == null) return;
+
+    final atualizado = await _controller.atualizarDadosAluno(
+      nome: result.nome,
+      turma: result.turma,
+      diagnostico: result.diagnostico,
+      observacoes: result.observacoes,
+    );
+    if (!mounted) return;
+    if (atualizado != null) {
+      widget.onAlunoAtualizado?.call(atualizado);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Dados de "${atualizado.nome}" atualizados.'),
+        ),
+      );
+    }
+  }
+
   Future<void> _copiarResumo() async {
     await _controller.copiarResumo();
     if (!mounted) return;
@@ -74,14 +113,18 @@ class _ProntuarioPageState extends State<ProntuarioPage>
 
   void _importarResumoParaEditor() {
     final resumo = PeiSummaryFormatter.buildSummary(
-      aluno: widget.aluno,
+      aluno: _controller.aluno,
       metas: _controller.metas,
-      registros: _controller.registros,
+      registros: _controller.registrosParaImportacao,
     );
     _parecerController.text = resumo;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Resumo importado para o editor de parecer.'),
+      SnackBar(
+        content: Text(
+          widget.isCoordenador
+              ? 'Resumo completo importado para o editor de parecer.'
+              : 'Resumo importado (metas gerais + seus registros no diário).',
+        ),
       ),
     );
   }
@@ -107,16 +150,17 @@ class _ProntuarioPageState extends State<ProntuarioPage>
       _avisarEditorVazio();
       return;
     }
+    final alunoAtual = _controller.aluno;
     ExportHelper.exportarDoc(
       nomeEscola: widget.nomeEscola,
-      nomeAluno: widget.aluno.nome,
-      turma: widget.aluno.turma,
+      nomeAluno: alunoAtual.nome,
+      turma: alunoAtual.turma,
       conteudoTexto: texto,
     );
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Download iniciado: ${ExportHelper.sanitizarNomeArquivo(widget.aluno.nome)}',
+          'Download iniciado: ${ExportHelper.sanitizarNomeArquivo(alunoAtual.nome)}',
         ),
       ),
     );
@@ -128,10 +172,11 @@ class _ProntuarioPageState extends State<ProntuarioPage>
       _avisarEditorVazio();
       return;
     }
+    final alunoAtual = _controller.aluno;
     ExportHelper.exportarPdf(
       nomeEscola: widget.nomeEscola,
-      nomeAluno: widget.aluno.nome,
-      turma: widget.aluno.turma,
+      nomeAluno: alunoAtual.nome,
+      turma: alunoAtual.turma,
       conteudoTexto: texto,
     );
   }
@@ -283,6 +328,30 @@ class _ProntuarioPageState extends State<ProntuarioPage>
     }
   }
 
+  Future<void> _editarRegistro(RegistroDiario registro) async {
+    final result = await showDialog<RegistroFormResult>(
+      context: context,
+      builder: (_) => RegistroFormDialog(registroInicial: registro),
+    );
+    if (result == null) return;
+
+    final ok = await _controller.atualizarRegistro(
+      registroId: registro.id,
+      dataRegistro: result.dataRegistro,
+      categoria: result.categoria,
+      disciplina: result.disciplina,
+      descricao: result.descricao,
+    );
+    if (!mounted) return;
+    if (ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Registro atualizado no diário de bordo.'),
+        ),
+      );
+    }
+  }
+
   Widget? _buildFab() {
     return switch (_tabController.index) {
       0 => FloatingActionButton.extended(
@@ -305,98 +374,107 @@ class _ProntuarioPageState extends State<ProntuarioPage>
     final isMobile = MediaQuery.sizeOf(context).width < 600;
     final horizontalPadding = isMobile ? 12.0 : 20.0;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              widget.aluno.nome,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            Text(
-              'Turma: ${widget.aluno.turma}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-        actions: <Widget>[
-          if (isMobile)
-            IconButton(
-              tooltip: 'Copiar Resumo',
-              onPressed: _copiarResumo,
-              icon: const Icon(Icons.copy_all_outlined),
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: OutlinedButton.icon(
-                onPressed: _copiarResumo,
-                icon: const Icon(Icons.copy_all_outlined, size: 18),
-                label: const Text('Copiar Resumo'),
-              ),
-            ),
-          IconButton(
-            tooltip: 'Atualizar prontuário',
-            onPressed: _controller.carregarProntuario,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-        bottom: TabBar(
-          controller: _tabController,
-          labelPadding: isMobile
-              ? const EdgeInsets.symmetric(horizontal: 4)
-              : null,
-          labelStyle: isMobile
-              ? const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)
-              : null,
-          tabs: <Widget>[
-            Tab(
-              icon: const Icon(Icons.flag_outlined),
-              child: Text(
-                isMobile ? 'Metas' : 'Metas do PEI',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            Tab(
-              icon: const Icon(Icons.history_edu_outlined),
-              child: Text(
-                isMobile ? 'Diário' : 'Diário de Bordo',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            Tab(
-              icon: const Icon(Icons.assignment_outlined),
-              child: Text(
-                isMobile ? 'Relatório' : 'Relatório / AEE',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-      ),
-      floatingActionButton: _buildFab(),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 960),
-          child: ListenableBuilder(
-            listenable: _controller,
-            builder: (context, _) {
-              final metas = _controller.metas;
-              final registros = _controller.registros;
-              final atingidas = metas
-                  .where((m) => m.status == StatusMetaPei.atingida)
-                  .length;
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) {
+        final alunoAtual = _controller.aluno;
+        final metas = _controller.metas;
+        final registros = _controller.registros;
+        final atingidas = metas
+            .where((m) => m.status == StatusMetaPei.atingida)
+            .length;
 
-              return Column(
+        return Scaffold(
+          appBar: AppBar(
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  alunoAtual.nome,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  'Turma: ${alunoAtual.turma}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+            actions: <Widget>[
+              if (widget.isCoordenador)
+                IconButton(
+                  tooltip: 'Editar aluno',
+                  onPressed: _editarAluno,
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+              if (isMobile)
+                IconButton(
+                  tooltip: 'Copiar Resumo',
+                  onPressed: _copiarResumo,
+                  icon: const Icon(Icons.copy_all_outlined),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: OutlinedButton.icon(
+                    onPressed: _copiarResumo,
+                    icon: const Icon(Icons.copy_all_outlined, size: 18),
+                    label: const Text('Copiar Resumo'),
+                  ),
+                ),
+              if (widget.themeController != null)
+                ThemeToggleButton(themeController: widget.themeController!),
+              IconButton(
+                tooltip: 'Atualizar prontuário',
+                onPressed: _controller.carregarProntuario,
+                icon: const Icon(Icons.refresh),
+              ),
+            ],
+            bottom: TabBar(
+              controller: _tabController,
+              labelPadding: isMobile
+                  ? const EdgeInsets.symmetric(horizontal: 4)
+                  : null,
+              labelStyle: isMobile
+                  ? const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)
+                  : null,
+              tabs: <Widget>[
+                Tab(
+                  icon: const Icon(Icons.flag_outlined),
+                  child: Text(
+                    isMobile ? 'Metas' : 'Metas do PEI',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Tab(
+                  icon: const Icon(Icons.history_edu_outlined),
+                  child: Text(
+                    isMobile ? 'Diário' : 'Diário de Bordo',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Tab(
+                  icon: const Icon(Icons.assignment_outlined),
+                  child: Text(
+                    isMobile ? 'Relatório' : 'Relatório / AEE',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          floatingActionButton: _buildFab(),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 960),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   Padding(
@@ -458,26 +536,26 @@ class _ProntuarioPageState extends State<ProntuarioPage>
                                     'Registros no diário: ${registros.length}',
                                   ),
                                 ),
-                                if (widget.aluno.diagnostico != null &&
-                                    widget.aluno.diagnostico!.trim().isNotEmpty)
+                                if (alunoAtual.diagnostico != null &&
+                                    alunoAtual.diagnostico!.trim().isNotEmpty)
                                   Chip(
                                     visualDensity: VisualDensity.compact,
                                     avatar: const Icon(
                                       Icons.info_outline,
                                       size: 16,
                                     ),
-                                    label: Text(widget.aluno.diagnostico!),
+                                    label: Text(alunoAtual.diagnostico!),
                                   ),
                               ],
                             ),
                           ),
-                          if (widget.aluno.observacoes != null &&
-                              widget.aluno.observacoes!.trim().isNotEmpty) ...[
+                          if (alunoAtual.observacoes != null &&
+                              alunoAtual.observacoes!.trim().isNotEmpty) ...[
                             const SizedBox(height: 8),
                             Align(
                               alignment: Alignment.centerLeft,
                               child: Text(
-                                widget.aluno.observacoes!,
+                                alunoAtual.observacoes!,
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
@@ -521,11 +599,11 @@ class _ProntuarioPageState extends State<ProntuarioPage>
                           ),
                   ),
                 ],
-              );
-            },
+              ),
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -780,7 +858,12 @@ class _ProntuarioPageState extends State<ProntuarioPage>
                     final registro = filtrados[index];
                     return RegistroDiarioTile(
                       registro: registro,
-                      onDelete: () => _controller.excluirRegistro(registro.id),
+                      onEdit: _controller.podeEditarRegistro(registro)
+                          ? () => _editarRegistro(registro)
+                          : null,
+                      onDelete: _controller.podeExcluirRegistro(registro)
+                          ? () => _controller.excluirRegistro(registro.id)
+                          : null,
                     );
                   },
                 ),
@@ -816,6 +899,39 @@ class _ProntuarioPageState extends State<ProntuarioPage>
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
+              if (!widget.isCoordenador) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.secondaryContainer.withValues(
+                      alpha: 0.6,
+                    ),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      Icon(
+                        Icons.info_outline,
+                        size: 16,
+                        color: theme.colorScheme.onSecondaryContainer,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Modo Professor: a importação inclui as metas gerais e apenas os registros lançados por você.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSecondaryContainer,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
               Wrap(
                 spacing: 8,

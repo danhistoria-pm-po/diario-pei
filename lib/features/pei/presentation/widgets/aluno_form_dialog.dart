@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../domain/entities/aluno.dart';
+
 class AlunoFormResult {
   const AlunoFormResult({
     required this.nome,
@@ -15,7 +17,12 @@ class AlunoFormResult {
 }
 
 class AlunoFormDialog extends StatefulWidget {
-  const AlunoFormDialog({super.key});
+  const AlunoFormDialog({
+    super.key,
+    this.alunoInicial,
+  });
+
+  final Aluno? alunoInicial;
 
   @override
   State<AlunoFormDialog> createState() => _AlunoFormDialogState();
@@ -23,10 +30,26 @@ class AlunoFormDialog extends StatefulWidget {
 
 class _AlunoFormDialogState extends State<AlunoFormDialog> {
   final _formKey = GlobalKey<FormState>();
-  final _nomeController = TextEditingController();
-  final _turmaController = TextEditingController();
-  final _diagnosticoController = TextEditingController();
-  final _observacoesController = TextEditingController();
+  late final TextEditingController _nomeController;
+  late final TextEditingController _turmaController;
+  late final TextEditingController _diagnosticoController;
+  late final TextEditingController _observacoesController;
+
+  bool get _isEditing => widget.alunoInicial != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final aluno = widget.alunoInicial;
+    _nomeController = TextEditingController(text: aluno?.nome ?? '');
+    _turmaController = TextEditingController(text: aluno?.turma ?? '');
+    _diagnosticoController = TextEditingController(
+      text: aluno?.diagnostico ?? '',
+    );
+    _observacoesController = TextEditingController(
+      text: aluno?.observacoes ?? '',
+    );
+  }
 
   @override
   void dispose() {
@@ -52,7 +75,7 @@ class _AlunoFormDialogState extends State<AlunoFormDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Novo Aluno'),
+      title: Text(_isEditing ? 'Editar Aluno' : 'Novo Aluno'),
       content: SizedBox(
         width: 440,
         child: Form(
@@ -64,13 +87,13 @@ class _AlunoFormDialogState extends State<AlunoFormDialog> {
                 TextFormField(
                   controller: _nomeController,
                   decoration: const InputDecoration(
-                    labelText: 'Nome completo *',
-                    hintText: 'Ex.: Lucas Mendes',
+                    labelText: 'Nome / Matrícula *',
+                    hintText: 'Ex.: Lucas M. (ou matrícula)',
                   ),
                   textCapitalization: TextCapitalization.words,
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
-                      return 'Informe o nome do aluno.';
+                      return 'Informe o nome ou identificação do aluno.';
                     }
                     return null;
                   },
@@ -79,7 +102,7 @@ class _AlunoFormDialogState extends State<AlunoFormDialog> {
                 TextFormField(
                   controller: _turmaController,
                   decoration: const InputDecoration(
-                    labelText: 'Turma / Ano *',
+                    labelText: 'Turma / Série *',
                     hintText: 'Ex.: 4º Ano B - Manhã',
                   ),
                   validator: (value) {
@@ -93,16 +116,17 @@ class _AlunoFormDialogState extends State<AlunoFormDialog> {
                 TextFormField(
                   controller: _diagnosticoController,
                   decoration: const InputDecoration(
-                    labelText: 'Diagnóstico / Necessidade educacional',
-                    hintText: 'Opcional (ex.: TEA, TDAH, Dislexia)',
+                    labelText: 'Perfil de adaptação / Necessidade educacional',
+                    hintText:
+                        'Opcional (ex.: tempo extra, enunciados curtos, apoio visual)',
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _observacoesController,
                   decoration: const InputDecoration(
-                    labelText: 'Observações iniciais',
-                    hintText: 'Adaptações, interesses, apoios importantes...',
+                    labelText: 'Adaptações e observações pedagógicas',
+                    hintText: 'Estratégias, interesses e apoios importantes...',
                   ),
                   maxLines: 3,
                 ),
@@ -118,7 +142,7 @@ class _AlunoFormDialogState extends State<AlunoFormDialog> {
         ),
         FilledButton(
           onPressed: _submit,
-          child: const Text('Salvar'),
+          child: Text(_isEditing ? 'Salvar alterações' : 'Salvar'),
         ),
       ],
     );

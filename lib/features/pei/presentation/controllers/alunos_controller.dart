@@ -85,6 +85,45 @@ class AlunosController extends ChangeNotifier {
     }
   }
 
+  Future<Aluno?> atualizarAluno({
+    required String alunoId,
+    required String nome,
+    required String turma,
+    String? diagnostico,
+    String? observacoes,
+  }) async {
+    _isSaving = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final atualizado = await _repository.atualizarAluno(
+        alunoId: alunoId,
+        nome: nome,
+        turma: turma,
+        diagnostico: diagnostico,
+        observacoes: observacoes,
+      );
+      substituirAlunoLocal(atualizado);
+      return atualizado;
+    } catch (e) {
+      _errorMessage = 'Erro ao atualizar aluno: $e';
+      return null;
+    } finally {
+      _isSaving = false;
+      notifyListeners();
+    }
+  }
+
+  void substituirAlunoLocal(Aluno atualizado) {
+    _alunos =
+        _alunos.map((a) => a.id == atualizado.id ? atualizado : a).toList()
+          ..sort(
+            (a, b) => a.nome.toLowerCase().compareTo(b.nome.toLowerCase()),
+          );
+    notifyListeners();
+  }
+
   Future<bool> excluirAluno(String alunoId) async {
     _errorMessage = null;
     try {

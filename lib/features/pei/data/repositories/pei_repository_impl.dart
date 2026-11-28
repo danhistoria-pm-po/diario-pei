@@ -64,6 +64,23 @@ class PeiRepositoryImpl implements PeiRepository {
   }
 
   @override
+  Future<Aluno> atualizarAluno({
+    required String alunoId,
+    required String nome,
+    required String turma,
+    String? diagnostico,
+    String? observacoes,
+  }) {
+    return _datasource.atualizarAluno(
+      alunoId: alunoId,
+      nome: nome,
+      turma: turma,
+      diagnostico: diagnostico,
+      observacoes: observacoes,
+    );
+  }
+
+  @override
   Future<void> excluirAluno(String alunoId) {
     return _datasource.excluirAluno(alunoId);
   }
@@ -120,6 +137,23 @@ class PeiRepositoryImpl implements PeiRepository {
   }) {
     return _datasource.criarRegistro(
       alunoId: alunoId,
+      dataRegistro: dataRegistro,
+      categoria: categoria,
+      descricao: descricao,
+      disciplina: disciplina,
+    );
+  }
+
+  @override
+  Future<RegistroDiario> atualizarRegistro({
+    required String registroId,
+    required DateTime dataRegistro,
+    required String categoria,
+    required String descricao,
+    String? disciplina,
+  }) {
+    return _datasource.atualizarRegistro(
+      registroId: registroId,
       dataRegistro: dataRegistro,
       categoria: categoria,
       descricao: descricao,

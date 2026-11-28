@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'core/config/supabase_config.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_controller.dart';
 import 'features/pei/data/datasources/pei_supabase_datasource.dart';
 import 'features/pei/data/repositories/pei_repository_impl.dart';
 import 'features/pei/domain/repositories/pei_repository.dart';
@@ -11,7 +12,7 @@ import 'features/pei/presentation/pages/alunos_page.dart';
 import 'features/pei/presentation/pages/escola_setup_page.dart';
 import 'features/pei/presentation/pages/login_page.dart';
 
-class DiarioPeiApp extends StatelessWidget {
+class DiarioPeiApp extends StatefulWidget {
   const DiarioPeiApp({
     super.key,
     required this.isSupabaseConfigured,
@@ -20,20 +21,42 @@ class DiarioPeiApp extends StatelessWidget {
   final bool isSupabaseConfigured;
 
   @override
+  State<DiarioPeiApp> createState() => _DiarioPeiAppState();
+}
+
+class _DiarioPeiAppState extends State<DiarioPeiApp> {
+  final ThemeController _themeController = ThemeController();
+
+  @override
+  void dispose() {
+    _themeController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Diário PEI',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      home: isSupabaseConfigured
-          ? const _AuthGate()
-          : const _MissingSupabaseConfigPage(),
+    return ListenableBuilder(
+      listenable: _themeController,
+      builder: (context, _) {
+        return MaterialApp(
+          title: 'Diário PEI',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: _themeController.themeMode,
+          home: widget.isSupabaseConfigured
+              ? _AuthGate(themeController: _themeController)
+              : const _MissingSupabaseConfigPage(),
+        );
+      },
     );
   }
 }
 
 class _AuthGate extends StatefulWidget {
-  const _AuthGate();
+  const _AuthGate({required this.themeController});
+
+  final ThemeController themeController;
 
   @override
   State<_AuthGate> createState() => _AuthGateState();
@@ -90,7 +113,10 @@ class _AuthGateState extends State<_AuthGate> {
       ]),
       builder: (context, _) {
         if (!_authController.isAuthenticated) {
-          return LoginPage(authController: _authController);
+          return LoginPage(
+            authController: _authController,
+            themeController: widget.themeController,
+          );
         }
 
         if (!_escolaController.hasLoaded || _escolaController.isLoading) {
@@ -106,6 +132,7 @@ class _AuthGateState extends State<_AuthGate> {
           return EscolaSetupPage(
             escolaController: _escolaController,
             authController: _authController,
+            themeController: widget.themeController,
           );
         }
 
@@ -114,6 +141,7 @@ class _AuthGateState extends State<_AuthGate> {
           escolaController: _escolaController,
           repository: _repository,
           authController: _authController,
+          themeController: widget.themeController,
         );
       },
     );

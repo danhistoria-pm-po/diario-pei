@@ -26,13 +26,19 @@ class ProntuarioController extends ChangeNotifier {
   ProntuarioController({
     required this.repository,
     required this.aluno,
+    this.isCoordenador = false,
+    this.currentUserId,
+    this.currentUserEmail,
   });
 
   static const String filtroDisciplinaTodas = 'Todas';
 
   final PeiRepository repository;
-  final Aluno aluno;
+  final bool isCoordenador;
+  final String? currentUserId;
+  final String? currentUserEmail;
 
+  Aluno aluno;
   List<MetaPei> _metas = const <MetaPei>[];
   List<RegistroDiario> _registros = const <RegistroDiario>[];
   String _filtroDisciplina = filtroDisciplinaTodas;
@@ -52,6 +58,15 @@ class ProntuarioController extends ChangeNotifier {
           periodo: _filtroPeriodo,
         ),
       );
+  List<RegistroDiario> get registrosParaImportacao =>
+      List<RegistroDiario>.unmodifiable(
+        filtrarRegistrosParaImportacao(
+          registros: _registros,
+          isCoordenador: isCoordenador,
+          currentUserId: currentUserId,
+          currentUserEmail: currentUserEmail,
+        ),
+      );
   String get filtroDisciplina => _filtroDisciplina;
   FiltroPeriodoDiario get filtroPeriodo => _filtroPeriodo;
   bool get temFiltroAtivo =>
@@ -60,6 +75,61 @@ class ProntuarioController extends ChangeNotifier {
   bool get isLoading => _isLoading;
   bool get isSaving => _isSaving;
   String? get errorMessage => _errorMessage;
+
+  static bool isAutorDoRegistro({
+    required RegistroDiario registro,
+    String? currentUserId,
+    String? currentUserEmail,
+  }) {
+    if (currentUserId != null &&
+        currentUserId.isNotEmpty &&
+        registro.professorId == currentUserId) {
+      return true;
+    }
+    final emailAtual = currentUserEmail?.trim().toLowerCase();
+    final emailAutor = registro.autorEmail?.trim().toLowerCase();
+    if (emailAtual != null &&
+        emailAtual.isNotEmpty &&
+        emailAutor != null &&
+        emailAutor.isNotEmpty &&
+        emailAutor == emailAtual) {
+      return true;
+    }
+    return false;
+  }
+
+  static List<RegistroDiario> filtrarRegistrosParaImportacao({
+    required List<RegistroDiario> registros,
+    required bool isCoordenador,
+    String? currentUserId,
+    String? currentUserEmail,
+  }) {
+    if (isCoordenador) {
+      return List<RegistroDiario>.from(registros);
+    }
+    return registros
+        .where(
+          (registro) => isAutorDoRegistro(
+            registro: registro,
+            currentUserId: currentUserId,
+            currentUserEmail: currentUserEmail,
+          ),
+        )
+        .toList();
+  }
+
+  bool podeEditarRegistro(RegistroDiario registro) {
+    if (isCoordenador) return true;
+    return isAutorDoRegistro(
+      registro: registro,
+      currentUserId: currentUserId,
+      currentUserEmail: currentUserEmail,
+    );
+  }
+
+  bool podeExcluirRegistro(RegistroDiario registro) {
+    return podeEditarRegistro(registro);
+  }
 
   static List<RegistroDiario> filtrarRegistros({
     required List<RegistroDiario> registros,
@@ -121,6 +191,35 @@ class ProntuarioController extends ChangeNotifier {
     _filtroDisciplina = filtroDisciplinaTodas;
     _filtroPeriodo = FiltroPeriodoDiario.todoPeriodo;
     notifyListeners();
+  }
+
+  Future<Aluno?> atualizarDadosAluno({
+    required String nome,
+    required String turma,
+    String? diagnostico,
+    String? observacoes,
+  }) async {
+    _isSaving = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final atualizado = await repository.atualizarAluno(
+        alunoId: aluno.id,
+        nome: nome,
+        turma: turma,
+        diagnostico: diagnostico,
+        observacoes: observacoes,
+      );
+      aluno = atualizado;
+      return atualizado;
+    } catch (e) {
+      _errorMessage = 'Erro ao atualizar dados do aluno: $e';
+      return null;
+    } finally {
+      _isSaving = false;
+      notifyListeners();
+    }
   }
 
   Future<void> carregarProntuario() async {
@@ -244,6 +343,44 @@ class ProntuarioController extends ChangeNotifier {
     }
   }
 
+  Future<bool> atualizarRegistro({
+    required String registroId,
+    required DateTime dataRegistro,
+    required String categoria,
+    required String descricao,
+    String? disciplina,
+  }) async {
+    _isSaving = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final atualizado = await repository.atualizarRegistro(
+        registroId: registroId,
+        dataRegistro: dataRegistro,
+        categoria: categoria,
+        descricao: descricao,
+        disciplina: disciplina,
+      );
+      _registros =
+          _registros
+              .map((registro) => registro.id == registroId ? atualizado : registro)
+              .toList()
+            ..sort((a, b) {
+              final byDate = b.dataRegistro.compareTo(a.dataRegistro);
+              if (byDate != 0) return byDate;
+              return b.criadoEm.compareTo(a.criadoEm);
+            });
+      return true;
+    } catch (e) {
+      _errorMessage = 'Erro ao atualizar registro no diário: $e';
+      return false;
+    } finally {
+      _isSaving = false;
+      notifyListeners();
+    }
+  }
+
   Future<bool> excluirRegistro(String registroId) async {
     _errorMessage = null;
     try {
@@ -264,7 +401,7 @@ class ProntuarioController extends ChangeNotifier {
     await PeiSummaryFormatter.copySummaryToClipboard(
       aluno: aluno,
       metas: _metas,
-      registros: _registros,
+      registros: registrosParaImportacao,
     );
   }
 }

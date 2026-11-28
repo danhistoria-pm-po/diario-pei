@@ -1,4 +1,5 @@
 import 'package:diario_pei/app.dart';
+import 'package:diario_pei/core/theme/theme_controller.dart';
 import 'package:diario_pei/core/utils/export_helper.dart';
 import 'package:diario_pei/core/utils/pei_summary_formatter.dart';
 import 'package:diario_pei/features/pei/data/models/aluno_model.dart';
@@ -194,5 +195,77 @@ void main() {
     });
     expect(membro.isCoordenador, isTrue);
     expect(membro.email, 'coord@escola.edu.br');
+  });
+
+  test('Importação e exclusão no Diário respeitam perfil Coordenação vs Professor', () {
+    final base = DateTime(2026, 11, 27);
+    final regProfA = RegistroDiario(
+      id: 'r1',
+      alunoId: 'a1',
+      professorId: 'user-a',
+      autorEmail: 'profa@escola.edu.br',
+      disciplina: 'Matemática',
+      dataRegistro: base,
+      categoria: 'Avanço',
+      descricao: 'Registro do professor A.',
+      criadoEm: base,
+    );
+    final regProfB = RegistroDiario(
+      id: 'r2',
+      alunoId: 'a1',
+      professorId: 'user-b',
+      autorEmail: 'profb@escola.edu.br',
+      disciplina: 'História',
+      dataRegistro: base,
+      categoria: 'Acompanhamento',
+      descricao: 'Registro do professor B.',
+      criadoEm: base,
+    );
+
+    final lista = <RegistroDiario>[regProfA, regProfB];
+
+    final coordImport = ProntuarioController.filtrarRegistrosParaImportacao(
+      registros: lista,
+      isCoordenador: true,
+      currentUserId: 'coord-1',
+      currentUserEmail: 'coord@escola.edu.br',
+    );
+    expect(coordImport.length, 2);
+
+    final profAImport = ProntuarioController.filtrarRegistrosParaImportacao(
+      registros: lista,
+      isCoordenador: false,
+      currentUserId: 'user-a',
+      currentUserEmail: 'profa@escola.edu.br',
+    );
+    expect(profAImport.length, 1);
+    expect(profAImport.first.id, 'r1');
+
+    expect(
+      ProntuarioController.isAutorDoRegistro(
+        registro: regProfB,
+        currentUserId: 'outro-id',
+        currentUserEmail: 'PROFB@ESCOLA.EDU.BR',
+      ),
+      isTrue,
+    );
+    expect(
+      ProntuarioController.isAutorDoRegistro(
+        registro: regProfB,
+        currentUserId: 'user-a',
+        currentUserEmail: 'profa@escola.edu.br',
+      ),
+      isFalse,
+    );
+  });
+
+  test('ThemeController inicia em modo claro e alterna para modo escuro', () {
+    final controller = ThemeController();
+    expect(controller.isDark, isFalse);
+    controller.toggleTheme();
+    expect(controller.isDark, isTrue);
+    controller.toggleTheme();
+    expect(controller.isDark, isFalse);
+    controller.dispose();
   });
 }

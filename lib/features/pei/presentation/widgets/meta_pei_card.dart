@@ -15,18 +15,25 @@ class MetaPeiCard extends StatelessWidget {
   final ValueChanged<StatusMetaPei> onStatusChanged;
   final VoidCallback onDelete;
 
-  Color _statusColor(ColorScheme scheme, StatusMetaPei status) {
+  (Color fg, Color bg) _statusColors(ThemeData theme, StatusMetaPei status) {
+    final isDark = theme.brightness == Brightness.dark;
     return switch (status) {
-      StatusMetaPei.pendente => scheme.outline,
-      StatusMetaPei.emAndamento => scheme.primary,
-      StatusMetaPei.atingida => const Color(0xFF2E7D32),
+      StatusMetaPei.pendente => isDark
+          ? (const Color(0xFFCBD5E1), const Color(0xFF334155))
+          : (const Color(0xFF475569), const Color(0xFFF1F5F9)),
+      StatusMetaPei.emAndamento => isDark
+          ? (const Color(0xFFFBBF24), const Color(0xFF451A03))
+          : (const Color(0xFFB45309), const Color(0xFFFEF3C7)),
+      StatusMetaPei.atingida => isDark
+          ? (const Color(0xFF34D399), const Color(0xFF064E3B))
+          : (const Color(0xFF047857), const Color(0xFFD1FAE5)),
     };
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final statusColor = _statusColor(theme.colorScheme, meta.status);
+    final (statusFg, statusBg) = _statusColors(theme, meta.status);
 
     return Card(
       child: Padding(
@@ -121,13 +128,13 @@ class MetaPeiCard extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: 0.12),
+                    color: statusBg,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
                     meta.status.label,
                     style: theme.textTheme.labelMedium?.copyWith(
-                      color: statusColor,
+                      color: statusFg,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
