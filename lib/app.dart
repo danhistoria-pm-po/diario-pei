@@ -10,6 +10,7 @@ import 'features/pei/presentation/controllers/auth_controller.dart';
 import 'features/pei/presentation/controllers/escola_controller.dart';
 import 'features/pei/presentation/pages/alunos_page.dart';
 import 'features/pei/presentation/pages/escola_setup_page.dart';
+import 'features/pei/presentation/pages/licenca_bloqueada_page.dart';
 import 'features/pei/presentation/pages/login_page.dart';
 
 class DiarioPeiApp extends StatefulWidget {
@@ -130,6 +131,15 @@ class _AuthGateState extends State<_AuthGate> {
         final escola = _escolaController.escolaAtual;
         if (escola == null) {
           return EscolaSetupPage(
+            escolaController: _escolaController,
+            authController: _authController,
+            themeController: widget.themeController,
+          );
+        }
+
+        if (!escola.isLicencaValida) {
+          return LicencaBloqueadaPage(
+            escola: escola,
             escolaController: _escolaController,
             authController: _authController,
             themeController: widget.themeController,

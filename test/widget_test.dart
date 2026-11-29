@@ -268,4 +268,28 @@ void main() {
     expect(controller.isDark, isFalse);
     controller.dispose();
   });
+
+  test('EscolaModel valida licença trial, expiração e suspensão corretamente', () {
+    final futuro = DateTime.now().add(const Duration(days: 10, hours: 2));
+    final escolaAtiva = EscolaModel.fromMap(<String, dynamic>{
+      'id': 'e1',
+      'nome': 'Escola Teste',
+      'codigo_convite': 'PEI-1234',
+      'papel': 'coordenador',
+      'plano': 'trial',
+      'licenca_valida_ate': futuro.toIso8601String(),
+      'ativo': true,
+    });
+    expect(escolaAtiva.isTrial, isTrue);
+    expect(escolaAtiva.isLicencaValida, isTrue);
+    expect(escolaAtiva.diasRestantesLicenca, 10);
+
+    final passado = DateTime.now().subtract(const Duration(days: 2));
+    final escolaExpirada = escolaAtiva.copyWith(licencaValidaAte: passado);
+    expect(escolaExpirada.isLicencaValida, isFalse);
+    expect(escolaExpirada.diasRestantesLicenca, 0);
+
+    final escolaSuspensa = escolaAtiva.copyWith(ativo: false);
+    expect(escolaSuspensa.isLicencaValida, isFalse);
+  });
 }

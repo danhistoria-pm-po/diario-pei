@@ -6,7 +6,17 @@ class EscolaModel extends Escola {
     required super.nome,
     required super.codigoConvite,
     required super.papelUsuario,
+    super.plano = 'trial',
+    super.licencaValidaAte,
+    super.ativo = true,
   });
+
+  static DateTime? _parseDate(Object? value) {
+    if (value is String && value.isNotEmpty) {
+      return DateTime.tryParse(value);
+    }
+    return null;
+  }
 
   factory EscolaModel.fromMap(Map<String, dynamic> map) {
     final escolaNested = map['escolas'];
@@ -17,6 +27,9 @@ class EscolaModel extends Escola {
         nome: escolaMap['nome'] as String,
         codigoConvite: escolaMap['codigo_convite'] as String,
         papelUsuario: (map['papel'] as String?) ?? 'professor',
+        plano: (escolaMap['plano'] as String?) ?? 'trial',
+        licencaValidaAte: _parseDate(escolaMap['licenca_valida_ate']),
+        ativo: (escolaMap['ativo'] as bool?) ?? true,
       );
     }
 
@@ -28,6 +41,9 @@ class EscolaModel extends Escola {
           (map['papel_usuario'] as String?) ??
           (map['papel'] as String?) ??
           'professor',
+      plano: (map['plano'] as String?) ?? 'trial',
+      licencaValidaAte: _parseDate(map['licenca_valida_ate']),
+      ativo: (map['ativo'] as bool?) ?? true,
     );
   }
 
@@ -37,6 +53,9 @@ class EscolaModel extends Escola {
       'nome': nome,
       'codigo_convite': codigoConvite,
       'papel_usuario': papelUsuario,
+      'plano': plano,
+      'licenca_valida_ate': licencaValidaAte?.toIso8601String(),
+      'ativo': ativo,
     };
   }
 }

@@ -193,6 +193,53 @@ class _AlunosPageState extends State<AlunosPage> {
     );
   }
 
+  Widget _buildTrialBanner(ThemeData theme) {
+    final dias = widget.escola.diasRestantesLicenca;
+    final isUrgente = dias <= 5;
+    final isDark = theme.brightness == Brightness.dark;
+    final texto = dias <= 1
+        ? 'Período de teste gratuito • Último dia de teste'
+        : 'Período de teste gratuito • Restam $dias dias';
+
+    final bgColor = isUrgente
+        ? (isDark ? const Color(0xFF451A03) : const Color(0xFFFEF3C7))
+        : (isDark ? AppTheme.emeraldDarkSurface : AppTheme.emeraldTintLight);
+    final borderColor = isUrgente
+        ? (isDark ? const Color(0xFF92400E) : const Color(0xFFFCD34D))
+        : (isDark ? AppTheme.emeraldPrimary : AppTheme.emeraldContainerLight);
+    final fgColor = isUrgente
+        ? (isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309))
+        : (isDark ? AppTheme.emeraldContainerLight : AppTheme.emeraldDeep);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: borderColor),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(
+            isUrgente ? Icons.schedule_outlined : Icons.verified_outlined,
+            size: 18,
+            color: fgColor,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              texto,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: fgColor,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -386,6 +433,12 @@ class _AlunosPageState extends State<AlunosPage> {
                     ),
                   ),
                 ),
+                if (widget.escola.papelUsuario == 'coordenador' &&
+                    widget.escola.isTrial &&
+                    widget.escola.isLicencaValida) ...[
+                  const SizedBox(height: 10),
+                  _buildTrialBanner(theme),
+                ],
                 const SizedBox(height: 14),
                 TextField(
                   controller: _searchController,

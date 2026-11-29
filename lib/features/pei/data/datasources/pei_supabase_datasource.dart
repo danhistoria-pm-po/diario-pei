@@ -38,11 +38,14 @@ class PeiSupabaseDatasource {
     return 'PEI-$sufixo';
   }
 
+  static const String _escolaSelectCols =
+      'id, nome, codigo_convite, plano, licenca_valida_ate, ativo';
+
   Future<EscolaModel?> obterEscolaAtual() async {
     final userId = _requireUserId();
     final row = await _client
         .from(_membrosEscolaTable)
-        .select('papel, escolas(id, nome, codigo_convite)')
+        .select('papel, escolas($_escolaSelectCols)')
         .eq('user_id', userId)
         .limit(1)
         .maybeSingle();
@@ -65,7 +68,7 @@ class PeiSupabaseDatasource {
           'nome': nomeLimpo,
           'codigo_convite': codigoConvite,
         })
-        .select('id, nome, codigo_convite')
+        .select(_escolaSelectCols)
         .single();
 
     final escolaId = escolaRow['id'] as String;
@@ -77,12 +80,10 @@ class PeiSupabaseDatasource {
       'papel': 'coordenador',
     });
 
-    return EscolaModel(
-      id: escolaId,
-      nome: escolaRow['nome'] as String,
-      codigoConvite: escolaRow['codigo_convite'] as String,
-      papelUsuario: 'coordenador',
-    );
+    return EscolaModel.fromMap(<String, dynamic>{
+      ...Map<String, dynamic>.from(escolaRow),
+      'papel': 'coordenador',
+    });
   }
 
   Future<EscolaModel> entrarNaEscola(String codigoConvite) async {
@@ -91,7 +92,7 @@ class PeiSupabaseDatasource {
 
     final escolaRow = await _client
         .from(_escolasTable)
-        .select('id, nome, codigo_convite')
+        .select(_escolaSelectCols)
         .eq('codigo_convite', codigoNormalizado)
         .maybeSingle();
 
@@ -110,12 +111,10 @@ class PeiSupabaseDatasource {
       'papel': 'professor',
     });
 
-    return EscolaModel(
-      id: escolaId,
-      nome: escolaRow['nome'] as String,
-      codigoConvite: escolaRow['codigo_convite'] as String,
-      papelUsuario: 'professor',
-    );
+    return EscolaModel.fromMap(<String, dynamic>{
+      ...Map<String, dynamic>.from(escolaRow),
+      'papel': 'professor',
+    });
   }
 
   Future<void> atualizarNomeEscola(String escolaId, String novoNome) async {
