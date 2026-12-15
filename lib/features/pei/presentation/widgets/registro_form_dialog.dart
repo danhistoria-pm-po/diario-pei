@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/utils/pei_summary_formatter.dart';
 import '../../domain/entities/registro_diario.dart';
+import 'botao_audio_relato.dart';
 
 class RegistroFormResult {
   const RegistroFormResult({
@@ -105,6 +106,21 @@ class _RegistroFormDialogState extends State<RegistroFormDialog> {
     }
   }
 
+  void _inserirTrechoTranscrito(String trecho) {
+    // O texto transcrito entra no campo editável do relato para revisão
+    // rápida do professor antes de salvar — nunca é salvo direto.
+    final atual = _descricaoController.text;
+    final separador =
+        atual.isEmpty || atual.endsWith(' ') || atual.endsWith('\n')
+            ? ''
+            : ' ';
+    final novoTexto = '$atual$separador$trecho';
+    _descricaoController.value = TextEditingValue(
+      text: novoTexto,
+      selection: TextSelection.collapsed(offset: novoTexto.length),
+    );
+  }
+
   void _submit() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     Navigator.of(context).pop(
@@ -175,12 +191,17 @@ class _RegistroFormDialogState extends State<RegistroFormDialog> {
                       .toList(),
                 ),
                 const SizedBox(height: 14),
+                BotaoAudioRelato(
+                  onTrechoTranscrito: _inserirTrechoTranscrito,
+                ),
+                const SizedBox(height: 12),
                 TextFormField(
                   controller: _descricaoController,
                   decoration: const InputDecoration(
                     labelText: 'Relato pedagógico *',
                     hintText:
-                        'Descreva a atividade, mediação realizada e resposta do aluno...',
+                        'Descreva a atividade, mediação realizada e resposta do aluno... '
+                        'Ou grave o áudio acima e revise o texto aqui.',
                   ),
                   maxLines: 5,
                   validator: (value) {
