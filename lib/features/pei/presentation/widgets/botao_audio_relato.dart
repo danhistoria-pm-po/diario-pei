@@ -60,7 +60,11 @@ class _BotaoAudioRelatoState extends State<BotaoAudioRelato> {
               textoFinal.substring(_ultimoTextoFinal.length).trim();
           _ultimoTextoFinal = textoFinal;
           if (trechoNovo.isNotEmpty) {
-            widget.onTrechoTranscrito(trechoNovo);
+            // A transcrição costuma vir com a primeira letra minúscula;
+            // cada trecho novo começa uma frase, então capitaliza.
+            widget.onTrechoTranscrito(
+              trechoNovo[0].toUpperCase() + trechoNovo.substring(1),
+            );
           }
         }
         setState(() => _textoProvisorio = textoProvisorio);
